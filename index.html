@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000" id="metaThemeColor">
+  <meta name="description" content="Offline Al-Quran memorizer & audio reader with 12 reciters, Bangla translations, Mushaf mode, range looping, bookmarks, reading statistics, and JSON backup.">
+  <title>Al-Quran — Reader & Audio Memorizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2303553E'/%3E%3Cpath d='M22 30 C22 30 36 24 50 30 C64 24 78 30 78 30 L78 72 C78 72 64 66 50 72 C36 66 22 72 22 72 Z' fill='%2310B981' opacity='0.22' stroke='%2310B981' stroke-width='4' stroke-linejoin='round'/%3E%3Cline x1='50' y1='30' x2='50' y2='72' stroke='%2310B981' stroke-width='3.5'/%3E%3Ccircle cx='50' cy='50' r='7' fill='%23F59E0B'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="theme-oled">
+
+  <!-- Left Slide-Out Surah Index Drawer -->
+  <div id="surahDrawerOverlay" class="drawer-overlay" aria-hidden="true"></div>
+  <aside id="surahDrawer" class="surah-drawer" aria-label="Surah Index" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-title-row">
+          <h2>Surah Index</h2>
+          <span class="pill-badge emerald">114</span>
+        </div>
+        <p class="drawer-subtitle">Swipe or tap any Surah to jump</p>
+      </div>
+      <button id="btnCloseSurahDrawer" class="icon-btn" type="button" aria-label="Close Surah List">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <button id="btnDrawerLastRead" class="drawer-last-read" type="button">
+      <span class="row-left">
+        <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+        <span>Continue Last Read</span>
+      </span>
+      <span id="drawerLastReadVal" class="val-emerald">Surah 1:1</span>
+    </button>
+
+    <div class="search-input-wrap">
+      <svg class="search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="drawerSurahSearch" type="search" placeholder="Search Surah name or #..." autocomplete="off">
+      <button id="btnClearDrawerSearch" class="search-clear hidden" type="button" aria-label="Clear search">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+    <div id="drawerSurahList" class="drawer-surah-list" role="list"></div>
+  </aside>
+
+  <!-- Sticky Top App Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <button id="btnOpenSurahDrawer" class="icon-btn compact" type="button" aria-label="Open Surah Index" title="Surah Index (M)">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+
+      <button id="btnAppLogo" class="brand-logo-btn" type="button" aria-label="Al-Quran Index" title="Al-Quran">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#03553E"/>
+          <path d="M22 30 C22 30 36 24 50 30 C64 24 78 30 78 30 L78 72 C78 72 64 66 50 72 C36 66 22 72 22 72 Z" fill="#10B981" fill-opacity="0.22" stroke="#10B981" stroke-width="5" stroke-linejoin="round"/>
+          <line x1="50" y1="30" x2="50" y2="72" stroke="#10B981" stroke-width="4"/>
+          <circle cx="50" cy="50" r="8" fill="#F59E0B"/>
+        </svg>
+      </button>
+
+      <button id="btnTopPrevSurah" class="icon-btn tiny" type="button" aria-label="Previous Surah" title="Previous Surah">
+        <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+
+      <button id="btnSurahPicker" class="header-pill surah-pill" type="button" aria-label="Select Surah">
+        <span id="headerSurahLabel" class="truncate">1. Al-Fatihah</span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+
+      <button id="btnTopNextSurah" class="icon-btn tiny" type="button" aria-label="Next Surah" title="Next Surah">
+        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+
+      <button id="btnChunkPicker" class="header-pill chunk-pill" type="button" aria-label="Jump to Ayah or Segment">
+        <span id="headerChunkLabel">Ayah 1</span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+
+    <div class="header-right">
+      <button id="btnOpenBookmarks" class="icon-btn compact bookmark-trigger" type="button" aria-label="Bookmarks" title="Bookmarks">
+        <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span id="headerBookmarkBadge" class="badge-dot hidden">0</span>
+      </button>
+
+      <div class="menu-anchor">
+        <button id="btnTopMore" class="icon-btn compact" type="button" aria-label="More Options" aria-haspopup="true" aria-expanded="false" title="Menu">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>
+        </button>
+
+        <div id="topOverflowMenu" class="dropdown-menu hidden" role="menu">
+          <div class="menu-section">
+            <div class="menu-section-label">QUICK MODE &amp; LAYOUT</div>
+            <div class="pill-pair">
+              <button id="btnModeReadOnly" class="menu-pill" type="button">Read Only</button>
+              <button id="btnModeListening" class="menu-pill" type="button">Listening</button>
+            </div>
+            <div class="pill-pair">
+              <button id="btnLayoutVerse" class="menu-pill" type="button">Verse List</button>
+              <button id="btnLayoutMushaf" class="menu-pill" type="button">Mushaf</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <button id="menuLastRead" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+              <span>Last Read</span>
+            </span>
+            <span id="menuLastReadVal" class="menu-trailing emerald">1:1</span>
+          </button>
+
+          <button id="menuToggleTranslation" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg id="menuTransIcon" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span id="menuTransLabel">Translation View</span>
+            </span>
+            <span id="menuTransTrailing" class="menu-trailing">Taisirul Quran</span>
+          </button>
+
+          <button id="menuDisplaySettings" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-emerald" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Display &amp; Reading</span>
+            </span>
+            <span id="menuThemeVal" class="menu-trailing emerald">OLED</span>
+          </button>
+
+          <button id="menuSelectReciter" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+              <span>Select Reciter</span>
+            </span>
+            <span id="menuReciterVal" class="menu-trailing emerald truncate-sm">Master Collection</span>
+          </button>
+
+          <button id="menuOfflineLibrary" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Offline Library</span>
+            </span>
+            <span class="menu-trailing muted">Audio &amp; Bangla</span>
+          </button>
+
+          <button id="menuReadingStats" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-emerald" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Reading Statistics</span>
+            </span>
+            <span id="menuTodayStatsVal" class="menu-trailing emerald">0m</span>
+          </button>
+
+          <button id="menuToolsSync" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg class="ic-gold" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span>Playback, Backup &amp; Data</span>
+            </span>
+          </button>
+
+          <div class="divider"></div>
+
+          <button id="menuAbout" class="menu-item" type="button" role="menuitem">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>About App</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Reader Content -->
+  <main id="readerMain" class="reader-main">
+    <div class="reader-inner">
+      <!-- Surah Header Card -->
+      <section id="surahHeaderCard" class="surah-header-card">
+        <button id="btnBookmarkSurah" class="surah-bookmark-btn" type="button" aria-label="Bookmark Surah" title="Bookmark Surah">
+          <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <div id="surahArabicTitle" class="surah-arabic-title" dir="rtl">سورة الفاتحة</div>
+        <h1 id="surahEnglishTitle" class="surah-english-title">1. Al-Fatihah</h1>
+        <div class="surah-meta-row">
+          <span id="surahTypePill" class="surah-type-pill">🕋 Makki</span>
+          <span id="surahAyahCount" class="surah-ayah-count">7 Ayahs</span>
+        </div>
+      </section>
+
+      <!-- Bismillah Banner -->
+      <div id="bismillahBanner" class="bismillah-banner" role="button" tabindex="0" aria-label="Bismillah">
+        <span id="bismillahText">بِسۡمِ اللهِ الرَّحۡمٰنِ الرَّحِيۡمِ</span>
+      </div>
+
+      <!-- Loading State -->
+      <div id="readerLoading" class="reader-status hidden">
+        <div class="spinner"></div>
+        <p id="readerLoadingText">Loading Ayahs...</p>
+      </div>
+
+      <!-- Empty / Offline Translation State -->
+      <div id="readerEmptyState" class="reader-empty hidden">
+        <p id="emptyStateTitle" class="empty-title">Bangla translation is not cached locally yet for this surah.</p>
+        <p id="emptyStateSub" class="empty-sub">Connect to the internet to load or download this translation.</p>
+        <div class="empty-actions">
+          <button id="btnEmptyDownloadTrans" class="btn-primary" type="button">Download Translations</button>
+          <button id="btnEmptyRetry" class="btn-outline" type="button">Retry</button>
+        </div>
+      </div>
+
+      <!-- Verses Container -->
+      <section id="versesContainer" class="verses-container" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <!-- Floating Headphones Bubble (shown in Read-Only Mode) -->
+  <button id="floatingPlayerBubble" class="floating-bubble" type="button" aria-label="Open Audio Player" title="Enter Listening Mode">
+    <svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+  </button>
+
+  <!-- Bottom Audio Player Dock (shown in Listening Mode) -->
+  <footer id="bottomPlayerBar" class="bottom-player hidden" aria-label="Audio Player">
+    <div id="playerProgressBar" class="player-progress-bar" role="slider" aria-label="Audio Seek Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+      <div id="playerProgressFill" class="player-progress-fill"></div>
+    </div>
+
+    <!-- Expandable Speed & Pitch Row -->
+    <div id="speedControlsPanel" class="speed-panel hidden">
+      <span class="speed-panel-label">Speed &amp; Pitch</span>
+      <div class="speed-btn-group">
+        <button id="btnSpeedDec" class="speed-pill-btn" type="button">-5%</button>
+        <button id="btnSpeedReset" class="speed-pill-btn wide" type="button">100% (1.00x)</button>
+        <button id="btnSpeedInc" class="speed-pill-btn" type="button">+5%</button>
+      </div>
+    </div>
+
+    <div class="player-controls-row">
+      <div id="playerAyahBadge" class="player-ayah-badge" title="Active Ayah">1</div>
+
+      <div class="transport-group">
+        <button id="btnPrevSurah" class="icon-btn compact" type="button" aria-label="Previous Surah" title="Previous Surah">
+          <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button id="btnPrevChunk" class="icon-btn compact" type="button" aria-label="Previous Ayah" title="Previous Ayah (←)">
+          <svg viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
+        </button>
+        <button id="btnPlayPause" class="play-btn" type="button" aria-label="Play" title="Play / Pause (Space)">
+          <svg id="playIcon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
+          <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/></svg>
+          <span id="playSpinner" class="btn-spinner hidden"></span>
+        </button>
+        <button id="btnNextChunk" class="icon-btn compact" type="button" aria-label="Next Ayah" title="Next Ayah (→)">
+          <svg viewBox="0 0 24 24"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+        </button>
+        <button id="btnNextSurah" class="icon-btn compact" type="button" aria-label="Next Surah" title="Next Surah">
+          <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        </button>
+      </div>
+
+      <div class="player-right-group">
+        <button id="btnSpeedToggle" class="speed-trigger-pill" type="button" aria-label="Playback Speed">100%</button>
+
+        <div class="menu-anchor">
+          <button id="btnBottomMore" class="icon-btn compact" type="button" aria-label="Player Options" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>
+            <span id="playerFeatureDot" class="feature-dot hidden"></span>
+          </button>
+
+          <div id="bottomOverflowMenu" class="dropdown-menu drop-up hidden" role="menu">
+            <button id="menuContinuousPlayback" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg id="icContinuous" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                <span class="menu-item-col">
+                  <span id="lblContinuous">Continuous Playback</span>
+                  <small>Auto-play next Surah at end</small>
+                </span>
+              </span>
+              <span id="chkContinuous" class="menu-check hidden">✓</span>
+            </button>
+
+            <button id="menuRepeatChunk" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg id="icLoopChunk" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                <span id="lblLoopChunk">Repeat Single Chunk</span>
+              </span>
+              <span id="chkLoopChunk" class="menu-check hidden">✓</span>
+            </button>
+
+            <button id="menuRepeatRange" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg id="icRangeRepeat" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                <span id="lblRangeRepeat">Repeat Range (X to Y)</span>
+              </span>
+              <span id="valRangeRepeat" class="menu-trailing emerald hidden">1-7</span>
+            </button>
+
+            <div class="divider"></div>
+
+            <button id="menuBookmarkCurrentAyah" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg id="icBookmarkCurrentAyah" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span id="lblBookmarkCurrentAyah">Bookmark Ayah 1</span>
+              </span>
+            </button>
+
+            <button id="menuBottomToggleView" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span id="lblBottomToggleView">Switch to Reading Mode</span>
+              </span>
+            </button>
+
+            <button id="menuMinimizePlayer" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg class="ic-emerald" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                <span>Minimize Player (Read Only)</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast / Snackbar Notification -->
+  <div id="toastBar" class="toast-bar hidden" role="status" aria-live="polite"></div>
+
+  <!-- Hidden File Input for Backup Import -->
+  <input id="backupFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+
+  <!-- Hidden HTML5 Audio Element -->
+  <audio id="quranAudio" preload="metadata"></audio>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Surah Picker Modal -->
+  <div id="modalSurahPicker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="surahPickerTitle">
+    <div class="modal-card tall">
+      <div class="modal-header">
+        <h3 id="surahPickerTitle">Select Surah</h3>
+        <button class="icon-btn compact modal-close" data-close="modalSurahPicker" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="search-input-wrap">
+        <svg class="search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="surahPickerSearch" type="search" placeholder="Search surah name or number..." autocomplete="off">
+      </div>
+      <div id="surahPickerList" class="modal-scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- 2. Chunk / Ayah Picker Modal -->
+  <div id="modalChunkPicker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chunkPickerTitle">
+    <div class="modal-card medium-tall">
+      <div class="modal-header">
+        <h3 id="chunkPickerTitle">Jump to Ayah / Segment</h3>
+        <button class="icon-btn compact modal-close" data-close="modalChunkPicker" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="chunkPickerList" class="modal-scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- 3. Reciter Picker Modal -->
+  <div id="modalReciterPicker" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reciterPickerTitle">
+    <div class="modal-card tall">
+      <div class="modal-header">
+        <div>
+          <h3 id="reciterPickerTitle">Select Reciter (12)</h3>
+          <p class="modal-sub">Default recommended: Master Collection (Github) with Google Sheet timestamps.</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalReciterPicker" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="search-input-wrap">
+        <svg class="search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="reciterPickerSearch" type="search" placeholder="Filter reciters..." autocomplete="off">
+      </div>
+      <div id="reciterPickerList" class="modal-scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- 4. Display & Reading Settings Modal -->
+  <div id="modalDisplaySettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="displaySettingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="displaySettingsTitle">Display &amp; Reading</h3>
+          <p class="modal-sub">Theme, typography, spacing &amp; screen behavior</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalDisplaySettings" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-scroll-body">
+        <div class="settings-section-label">APPEARANCE THEME</div>
+        <div class="pill-grid cols-3">
+          <button id="btnThemeDark" class="setting-pill" type="button">Dark</button>
+          <button id="btnThemeOled" class="setting-pill" type="button">OLED</button>
+          <button id="btnThemeLight" class="setting-pill" type="button">Light</button>
+        </div>
+
+        <div class="settings-section-label mt-14">LAYOUT &amp; LANGUAGE</div>
+        <div class="pill-grid cols-2">
+          <button id="btnDisplayVerse" class="setting-pill" type="button">Verse List</button>
+          <button id="btnDisplayReading" class="setting-pill" type="button">Reading (Mushaf)</button>
+        </div>
+        <div class="pill-grid cols-2 mt-8">
+          <button id="btnScriptArabic" class="setting-pill" type="button">Arabic Script</button>
+          <button id="btnScriptBangla" class="setting-pill" type="button">Bangla (Taisirul Quran)</button>
+        </div>
+
+        <button id="btnDisplayManageTrans" class="settings-link-row mt-8" type="button">
+          <span>Translator Source &amp; Downloads</span>
+          <span id="displayTranslatorShort" class="val-emerald">Taisirul Quran</span>
+        </button>
+
+        <div class="divider my-14"></div>
+
+        <div id="lblFontSize" class="settings-section-label">FONT SIZE (2.30rem)</div>
+        <div class="pill-grid cols-3">
+          <button id="btnFontDec" class="setting-pill" type="button">A-</button>
+          <button id="btnFontReset" class="setting-pill" type="button">Reset</button>
+          <button id="btnFontInc" class="setting-pill" type="button">A+</button>
+        </div>
+
+        <div id="lblLineSpacing" class="settings-section-label mt-12">LINE SPACING (1.00x)</div>
+        <div class="pill-grid cols-3">
+          <button id="btnLineDec" class="setting-pill" type="button">-</button>
+          <button id="btnLineReset" class="setting-pill" type="button">Reset</button>
+          <button id="btnLineInc" class="setting-pill" type="button">+</button>
+        </div>
+
+        <div id="lblWordSpacing" class="settings-section-label mt-12">WORD SPACING (1.0x)</div>
+        <div class="pill-grid cols-3">
+          <button id="btnWordDec" class="setting-pill" type="button">-</button>
+          <button id="btnWordReset" class="setting-pill" type="button">Reset</button>
+          <button id="btnWordInc" class="setting-pill" type="button">+</button>
+        </div>
+
+        <div class="divider my-14"></div>
+
+        <label class="switch-row">
+          <div>
+            <div class="switch-title">Keep Screen Awake</div>
+            <div class="switch-sub">Prevent screen sleep while reading Quran</div>
+          </div>
+          <input id="chkKeepScreenAwake" type="checkbox" class="toggle-switch">
+        </label>
+
+        <label class="switch-row">
+          <div>
+            <div class="switch-title">Open Last Read Ayah</div>
+            <div class="switch-sub">Restore last read Surah &amp; Ayah at app launch</div>
+          </div>
+          <input id="chkOpenLastRead" type="checkbox" class="toggle-switch">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Unified Offline Library Modal (Audio MP3 & Bangla Translations) -->
+  <div id="modalOfflineLibrary" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offlineLibraryTitle">
+    <div class="modal-card xtall">
+      <div class="modal-header">
+        <div>
+          <h3 id="offlineLibraryTitle">Offline Library</h3>
+          <p class="modal-sub">Download recitations &amp; Bangla translations to browser offline storage</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalOfflineLibrary" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="segmented-tabs">
+        <button id="tabOfflineAudio" class="seg-tab active" type="button">Audio (MP3)</button>
+        <button id="tabOfflineTranslation" class="seg-tab" type="button">Bangla Translations</button>
+      </div>
+
+      <!-- Audio Tab -->
+      <div id="paneOfflineAudio" class="offline-pane">
+        <div class="settings-section-label">SELECT RECITER / SOURCE</div>
+        <select id="offlineReciterSelect" class="styled-select"></select>
+
+        <div id="offlineReciterBanner" class="info-banner">
+          <span id="offlineReciterBannerText">Suggested Default: Master Collection (Github) follows Google Sheet timestamps.</span>
+          <button id="btnUseDefaultReciter" class="mini-emerald-btn hidden" type="button">Use Default</button>
+        </div>
+
+        <div class="progress-summary-card">
+          <div class="progress-summary-top">
+            <span id="audioProgressTitle" class="bold-sm truncate">Master Collection (0 / 114)</span>
+            <span id="audioProgressRemain" class="gold-sm">114 remaining</span>
+          </div>
+          <div class="linear-track"><div id="audioProgressFill" class="linear-fill"></div></div>
+          <div class="summary-btn-row">
+            <button id="btnDownloadCurrentAudio" class="btn-primary sm" type="button">Download Surah 1</button>
+            <button id="btnDownloadAllAudio" class="btn-outline sm" type="button">Download All (114)</button>
+          </div>
+        </div>
+
+        <div id="audioSurahListLabel" class="settings-section-label mt-10">ALL SURAHS</div>
+        <div id="offlineAudioSurahList" class="modal-scroll-list"></div>
+      </div>
+
+      <!-- Translation Tab -->
+      <div id="paneOfflineTranslation" class="offline-pane hidden">
+        <div class="settings-section-label">TRANSLATION SOURCE</div>
+        <select id="offlineTransSelect" class="styled-select"></select>
+
+        <div class="progress-summary-card mt-8">
+          <div class="progress-summary-top">
+            <span id="transProgressTitle" class="bold-sm truncate">Taisirul Quran (0 / 114)</span>
+            <span id="transProgressRemain" class="gold-sm">114 remaining</span>
+          </div>
+          <div class="linear-track"><div id="transProgressFill" class="linear-fill"></div></div>
+          <div class="summary-btn-row">
+            <button id="btnDownloadCurrentTrans" class="btn-primary sm" type="button">Download Surah 1</button>
+            <button id="btnDownloadAllTrans" class="btn-outline sm" type="button">Download All (114)</button>
+          </div>
+        </div>
+
+        <div id="transSurahListLabel" class="settings-section-label mt-10">ALL SURAHS</div>
+        <div id="offlineTransSurahList" class="modal-scroll-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Bookmarks Modal -->
+  <div id="modalBookmarks" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bookmarksTitle">
+    <div class="modal-card tall">
+      <div class="modal-header">
+        <h3 id="bookmarksTitle">Bookmarks</h3>
+        <button class="icon-btn compact modal-close" data-close="modalBookmarks" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="segmented-tabs cols-3">
+        <button id="bmTabAll" class="seg-tab active" type="button">All</button>
+        <button id="bmTabSurah" class="seg-tab" type="button">Surahs</button>
+        <button id="bmTabAyah" class="seg-tab" type="button">Ayahs</button>
+      </div>
+
+      <div id="bookmarksList" class="modal-scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- 7. Range Repeat Modal (X to Y) -->
+  <div id="modalRangeRepeat" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rangeRepeatTitle">
+    <div class="modal-card compact-modal">
+      <div class="modal-header">
+        <h3 id="rangeRepeatTitle">Repeat Ayah Range (X to Y)</h3>
+        <button class="icon-btn compact modal-close" data-close="modalRangeRepeat" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="modal-sub">Loop a specific section of the current Surah repeatedly for memorization.</p>
+
+      <div class="range-inputs-row">
+        <div class="field-col">
+          <label for="rangeStartInput" class="settings-section-label">START AYAH</label>
+          <input id="rangeStartInput" type="number" min="1" value="1" class="text-input">
+        </div>
+        <span class="range-to-label">to</span>
+        <div class="field-col">
+          <label for="rangeEndInput" class="settings-section-label">END AYAH</label>
+          <input id="rangeEndInput" type="number" min="1" value="7" class="text-input">
+        </div>
+      </div>
+
+      <p id="rangeErrorMsg" class="error-text hidden"></p>
+
+      <div class="modal-actions-between">
+        <button id="btnDisableRange" class="btn-outline" type="button">Disable Loop</button>
+        <button id="btnApplyRange" class="btn-primary" type="button">Set &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Reading Statistics Modal -->
+  <div id="modalReadingStats" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="statsTitle">Reading Statistics</h3>
+          <p class="modal-sub">Automatically recorded daily reading &amp; listening time</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalReadingStats" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-scroll-body">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Today</span>
+            <span id="statTodayVal" class="kpi-val emerald">0m</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">This Week</span>
+            <span id="statWeekVal" class="kpi-val">0m</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total</span>
+            <span id="statTotalVal" class="kpi-val gold">0m</span>
+          </div>
+        </div>
+
+        <div class="stats-meta-strip">
+          <span id="statStreakVal" class="gold-sm">Streak: 0 days</span>
+          <span id="statAvgVal" class="muted-sm">Avg/Day: 0m</span>
+          <span id="statMonthVal" class="emerald-sm">Month: 0m</span>
+        </div>
+
+        <div class="segmented-tabs cols-4 mt-12">
+          <button class="seg-tab active" data-stats-period="DAILY" type="button">Daily</button>
+          <button class="seg-tab" data-stats-period="WEEKLY" type="button">Weekly</button>
+          <button class="seg-tab" data-stats-period="MONTHLY" type="button">Monthly</button>
+          <button class="seg-tab" data-stats-period="YEARLY" type="button">Yearly</button>
+        </div>
+
+        <div class="chart-card mt-12">
+          <div class="chart-header">
+            <span id="chartSelectedLabel" class="bold-sm">Today</span>
+            <span id="chartSelectedDuration" class="pill-badge emerald">0s</span>
+          </div>
+          <div class="chart-body">
+            <div class="y-axis">
+              <span id="chartYMax">1m</span>
+              <span id="chartYMid">30s</span>
+              <span>0</span>
+            </div>
+            <canvas id="statsBarCanvas" height="150"></canvas>
+          </div>
+          <div id="chartXLabels" class="x-axis"></div>
+          <p id="chartEmptyHint" class="chart-empty-hint hidden">
+            Read or listen to the Quran to start building your daily bar chart automatically.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Playback, Backup & Data (Tools & Sync) Modal -->
+  <div id="modalToolsSync" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="toolsSyncTitle">
+    <div class="modal-card compact-modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="toolsSyncTitle">Playback, Backup &amp; Data</h3>
+          <p class="modal-sub">Audio behavior, timestamps &amp; manual data import/export</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalToolsSync" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <label class="switch-row card-bg">
+        <div>
+          <div class="switch-title">Background Playback</div>
+          <div class="switch-sub">Continue audio recitation when switching browser tabs</div>
+        </div>
+        <input id="chkBackgroundPlayback" type="checkbox" class="toggle-switch" checked>
+      </label>
+
+      <div class="divider my-12"></div>
+
+      <button id="btnToolRefreshCsv" class="tool-action-row" type="button">
+        <span class="tool-left">
+          <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>
+            <strong id="lblRefreshCsv">Refresh Timestamps (CSV)</strong>
+            <small>Sync ayah timing updates from Google Sheet / reciter</small>
+          </span>
+        </span>
+        <span class="badge-text emerald">LIVE</span>
+      </button>
+
+      <button id="btnToolBackupRestore" class="tool-action-row" type="button">
+        <span class="tool-left">
+          <svg class="ic-gold" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span>
+            <strong>Cloud Sync &amp; Backup (Firebase / JSON)</strong>
+            <small id="toolBackupSub">Sync settings, bookmarks &amp; stats across Android &amp; Web</small>
+          </span>
+        </span>
+        <span id="toolBackupBadge" class="badge-text gold">CLOUD</span>
+      </button>
+
+      <a id="btnToolOpenSheet" class="tool-action-row" target="_blank" rel="noopener noreferrer">
+        <span class="tool-left">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <span>
+            <strong>Open Timestamp Sheet Link</strong>
+            <small>View master CSV timestamp spreadsheet in browser</small>
+          </span>
+        </span>
+      </a>
+    </div>
+  </div>
+
+  <!-- 10. Cloud Sync & Backup Modal -->
+  <div id="modalBackupRestore" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="backupTitle">Cloud Sync &amp; Backup</h3>
+          <p class="modal-sub">Sync across Android &amp; Web via Firebase or export/import JSON</p>
+        </div>
+        <button class="icon-btn compact modal-close" data-close="modalBackupRestore" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-scroll-body">
+        <!-- Firebase Cloud Sync Section -->
+        <div class="cloud-sync-card">
+          <div class="cloud-sync-heading">
+            <svg class="ic-emerald" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            <span>FIREBASE CLOUD SYNC (ANDROID ↔ WEB)</span>
+          </div>
+
+          <div id="cloudSignedOutBox">
+            <p class="cloud-desc">
+              Sign in with Google to back up and automatically sync your bookmarks, settings, last-read position, and reading statistics across Android and Web.
+            </p>
+            <button id="btnCloudGoogleSignIn" class="btn-primary full mt-8" type="button">
+              Sign in with Google
+            </button>
+          </div>
+
+          <div id="cloudSignedInBox" class="hidden">
+            <div class="cloud-account-row">
+              <div class="cloud-account-info">
+                <span class="cloud-online-dot"></span>
+                <div class="cloud-account-text">
+                  <strong id="cloudUserName">Signed in</strong>
+                  <small id="cloudUserMeta">Ready to sync</small>
+                </div>
+              </div>
+              <button id="btnCloudSignOut" class="cloud-signout-btn" type="button">Sign out</button>
+            </div>
+
+            <label class="switch-row compact-switch">
+              <div>
+                <div class="switch-title">Real-Time Auto Sync</div>
+                <div class="switch-sub">Keep Android &amp; Web updated automatically</div>
+              </div>
+              <input id="chkCloudAutoSync" type="checkbox" class="toggle-switch" checked>
+            </label>
+
+            <button id="btnCloudSyncNow" class="btn-primary full mt-8" type="button">
+              Sync Now (Two-Way Merge)
+            </button>
+
+            <div class="pill-grid cols-2 mt-8">
+              <button id="btnCloudBackup" class="btn-outline sm" type="button">Backup Cloud</button>
+              <button id="btnCloudRestore" class="btn-outline gold-outline sm" type="button">Restore Cloud</button>
+            </div>
+          </div>
+
+          <div id="cloudStatusBox" class="status-box hidden"></div>
+        </div>
+
+        <div class="divider my-12"></div>
+
+        <!-- Local JSON Backup Section -->
+        <div class="backup-summary-box">
+          <div class="settings-section-label">SYNCED &amp; INCLUDED DATA</div>
+          <div class="backup-item">
+            <span class="chk-em">✓</span>
+            <div>
+              <strong>All App Settings &amp; Last Read</strong>
+              <small>Theme, font &amp; spacing, reciter, playback speed &amp; modes</small>
+            </div>
+          </div>
+          <div class="backup-item">
+            <span class="chk-em">✓</span>
+            <div>
+              <strong>Bookmarks</strong>
+              <small id="backupBookmarksCount">0 saved Surah &amp; Ayah bookmarks</small>
+            </div>
+          </div>
+          <div class="backup-item">
+            <span class="chk-em">✓</span>
+            <div>
+              <strong>Reading Statistics</strong>
+              <small id="backupStatsSummary">0 active days • 0m recorded</small>
+            </div>
+          </div>
+        </div>
+
+        <div id="backupStatusBox" class="status-box hidden"></div>
+
+        <div class="pill-grid cols-2 mt-12">
+          <button id="btnExportBackup" class="btn-outline sm" type="button">Export .JSON</button>
+          <button id="btnImportBackup" class="btn-outline gold-outline sm" type="button">Import .JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. About Modal -->
+  <div id="modalAbout" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal-card compact-modal">
+      <div class="modal-header">
+        <h3 id="aboutTitle">About Al-Quran</h3>
+        <button class="icon-btn compact modal-close" data-close="modalAbout" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-scroll-body about-body">
+        <p class="about-greeting">🕌 Assalamu Alaikum wa Rahmatullahi wa Barakatuh!</p>
+        <p>🤲 Alhamdulillah! This app is developed to make reading and listening to the Holy Quran simple and accessible in a clean, ad-free environment.</p>
+        <p>🆓 Completely free and non-commercial, created solely for the sake of Allah (SWT) and the benefit of the Muslim Ummah.</p>
+        <p>💻 Developed with the assistance of Artificial Intelligence (AI).</p>
+
+        <div class="about-card">
+          <div class="about-card-title gold">🤲 A Humble Request</div>
+          <p>Please remember me in your Duas. May Allah accept this effort, forgive my shortcomings, and make it a source of Sadaqah Jariyah (صدقة جارية).</p>
+          <p class="about-ameen" dir="rtl">آمِين يَا رَبَّ الْعَالَمِينَ ❤️</p>
+        </div>
+
+        <div class="about-card">
+          <div class="about-credit-line">&lt;/&gt; Credit: Shafin Al Asad Protic &lt;/&gt;</div>
+          <a href="https://www.facebook.com/shafin.protic" target="_blank" rel="noopener noreferrer" class="about-link">www.facebook.com/shafin.protic</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="firebase-sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
